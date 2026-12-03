@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "agntia-marketing",
+  "domain": "marketing",
+  "version": "0.1.0",
+  "kind": "service",
+  "state": "DECLARED",
+  "enabled": false,
+  "artifacts": [
+    {
+      "ecosystem": "npm",
+      "package": "@agntia/sdk",
+      "sourceDirectory": "packages/sdk"
+    },
+    {
+      "ecosystem": "npm",
+      "package": "@agntia/contracts",
+      "sourceDirectory": "packages/contracts"
+    }
+  ],
+  "sopReferences": [
+    "docs/README.md",
+    "docs/campaigns/35-sdk-hono-tools-y-bridge-del-padre.md"
+  ],
+  "capabilitySources": [
+    "packages/sdk/src/tools.ts",
+    "packages/contracts/src/index.ts"
+  ],
+  "capabilities": [
+    {
+      "id": "marketing.brief.read",
+      "state": "DECLARED",
+      "enabled": false
+    },
+    {
+      "id": "marketing.campaign.preview",
+      "state": "DECLARED",
+      "enabled": false
+    },
+    {
+      "id": "marketing.audience.preview",
+      "state": "DECLARED",
+      "enabled": false
+    },
+    {
+      "id": "marketing.observation.read",
+      "state": "DECLARED",
+      "enabled": false
+    },
+    {
+      "id": "marketing.report.read",
+      "state": "DECLARED",
+      "enabled": false
+    }
+  ],
+  "connectors": [
+    {
+      "category": "Plataformas publicitarias y analítica",
+      "state": "DECLARED",
+      "enabled": false
+    }
+  ]
+}
