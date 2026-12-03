@@ -1,22 +1,16 @@
-# Preparación de instalación en agente — agntia-marketing
+# Mini auditoría + campaña de instalación de agntia-marketing
+Fecha 2026-12-03; inspección estática README/package.json; NO se han ejecutado builds ni instalado módulos.
 
-Fecha: 2026-12-03. Documento de handoff; no certifica instalación ni modifica el repositorio padre.
+## Evidencia y brechas específicas
+monorepo packages/* apps/*, scripts pack:sdk y verify:pack, API/worker; 23 DONE,15 PARTIAL,4 BLOCKED declarados.
+Acción prioritaria: Inspeccionar SDK existente, ejecutar pack/verify en sandbox; preparar instalación por paquete, no duplicar API; gates Postgres y proveedores.
 
-## Evidencia inicial
-23 DONE, 15 PARTIAL, 4 BLOCKED según README. Fuente inicial: README.md de main. Verificar código, ramas y pruebas antes de afirmar compatibilidad.
+## Oleadas y patchsets de Codex
+P0: inspeccionar SHA main, ramas exclusivas, árbol, manifiestos, SDK, APIs, CI, permisos, tests y compatibilidad host solo lectura; enumerar archivos/hunks reales.
+P1: reutilizar o crear manifest versionado con dominio, SOPs, capacidades y estado DECLARED/INSTALLED/CONNECTED/VERIFIED/ENABLED (sin capacidades falsas).
+P2: construir o reparar paquete/SDK/adaptador HTTP y mecanismo idempotente consumible desde agente, trabajando solo aquí; si falta interfaz del padre, registrar bloqueo sin tocarlo.
+P3: mapa por capacidad de Composio/MCP/API directa, scopes OAuth, cuentas manuales, secretos, límites, pruebas dry-run; adaptadores opt-in sin credenciales.
+P4: pruebas de consumidor limpio, build, contratos, healthcheck, aislamiento tenant, fail-closed, efectos deshabilitados y rollback; reporte GO/NO_GO.
 
-## Brecha principal
-Resolver proveedores, persistencia parcial y gates.
-
-## Contrato objetivo sin tocar agente
-Preparar en ESTE repositorio: (1) manifest versionado de dominio/capacidades/SOPs con estados DECLARED, INSTALLED, CONNECTED, VERIFIED, ENABLED; (2) SDK o adaptador HTTP/Hono instalable y exportaciones tipadas; (3) adaptador host que use las interfaces existentes del padre, sin duplicar kernel, identidad, aprobaciones ni runtime; (4) healthcheck, dry-run, tests de contrato, instalación limpia y desinstalación; (5) mapa de proveedores Composio/MCP/APIs directas, scopes, cuentas y secretos, sin guardar credenciales; (6) guía reproducible de consumo desde agente y compatibilidad de versiones.
-
-## Encargo a Codex (solo este repositorio)
-1. Inspecciona main y ramas con código exclusivo, package manifests, SDK, API, CI y documentación; identifica commit SHA.
-2. Consulta el contrato público del padre agente en modo SOLO LECTURA. No escribas ni crees PRs en agente.
-3. Produce matriz de capacidades: implementada, probada, conectada, bloqueada; separa simulaciones de efectos reales.
-4. Diseña oleadas y patchsets: P0 inventario y compatibilidad; P1 manifiesto y exports; P2 adaptador/instalador idempotente; P3 conectores por proveedor; P4 pruebas y evidencia. Enumera archivos y hunks antes de modificar código.
-5. Implementa únicamente lo seguro en este repo, con pruebas, sin credenciales, sin despliegue y sin activar efectos reales. Si el padre requiere cambios, documenta un requisito de interfaz; NO lo modifiques.
-6. Entrega comandos exactos de instalación, prueba y rollback, más GO/NO_GO con bloqueos reales.
-
-**Regla:** instalar un módulo no habilita automáticamente sus capacidades. Fail-closed, tenant isolation, permisos y auditoría pertenecen al host.
+## Prompt de ejecución
+Codex: realiza P0 primero y contrasta README con código; no dupliques paquetes, herramientas, conectores ni runtime. Propón hunks y patchsets con rutas antes de implementar. Ejecuta cambios seguros SOLO en agntia-marketing; agente es lectura exclusivamente. Documenta comandos reproducibles, evidencia, riesgos, y cualquier contrato requerido del padre. No despliegues ni habilites efectos reales. La instalación no implica habilitación.
