@@ -8,3 +8,4 @@ export * from './campaigns';
 export * from './delivery';
 export * from './measurement';
 export * from './service';
+export * from './procedural';
