@@ -1,5 +1,7 @@
 import {
   MarketingError,
+  eligibilityReasons,
+  matchesAudienceCondition,
   AudienceRuleSchema,
   ContactPolicySchema,
   type AudienceRule,
@@ -118,9 +120,7 @@ export function evaluateEligibility(
       processingBasisRef: 'none',
     };
   }
-  const reasonCodes: string[] = [];
-  if (contact.suppressed) reasonCodes.push('suppressed');
-  if (contact.consent[purpose] !== true) reasonCodes.push('no_consent_for_purpose');
+  const reasonCodes = eligibilityReasons(contact, purpose);
   const basis = contact.consent[purpose] === true ? `consent:${purpose}:v${contact.suppressionVersion}` : 'none';
   return {
     ...base,
@@ -132,35 +132,6 @@ export function evaluateEligibility(
 }
 
 // ── Audiencias (MKT-C18) ───────────────────────────────────────────────────
-
-function fieldValue(contact: Contact, rule: AudienceRule, field: string): unknown {
-  switch (field) {
-    case 'consentPurpose':
-      return contact.consent[rule.purpose] === true;
-    default:
-      return (contact as unknown as Record<string, unknown>)[field];
-  }
-}
-
-function matches(contact: Contact, rule: AudienceRule, cond: AudienceRule['include'][number]): boolean {
-  const value = fieldValue(contact, rule, cond.field);
-  switch (cond.op) {
-    case 'eq':
-      return value === cond.value;
-    case 'neq':
-      return value !== cond.value;
-    case 'in':
-      return Array.isArray(cond.value) && cond.value.includes(String(value));
-    case 'gte':
-      return typeof value === 'number' && typeof cond.value === 'number' && value >= cond.value;
-    case 'lte':
-      return typeof value === 'number' && typeof cond.value === 'number' && value <= cond.value;
-    case 'exists':
-      return value !== undefined && value !== null;
-    default:
-      return false;
-  }
-}
 
 export interface AudiencePreview {
   ruleHash: string;
@@ -178,8 +149,8 @@ export function previewAudience(ctx: Ctx, tenantId: string, input: AudienceRule)
   const excluded: AudiencePreview['excluded'] = [];
 
   for (const contact of contacts) {
-    const included = rule.include.every((c) => matches(contact, rule, c));
-    const excludedByRule = rule.exclude.some((c) => matches(contact, rule, c));
+    const included = rule.include.every((c) => matchesAudienceCondition(contact, rule, c));
+    const excludedByRule = rule.exclude.some((c) => matchesAudienceCondition(contact, rule, c));
     if (!included || excludedByRule) {
       excluded.push({ subjectRef: contact.id, reasonCodes: [included ? 'excluded_by_rule' : 'not_matching_include'] });
       continue;
