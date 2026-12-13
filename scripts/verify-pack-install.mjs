@@ -35,12 +35,15 @@ install(join(npmDir, `agntia-sdk-${VERSION}.tgz`));
 writeFileSync(
   join(consumer, 'check.mjs'),
   `import assert from 'node:assert/strict';
-import { MarketingClient, TOOLS, toParentEvent, parseAuthorizedSnapshot, SEGMENTATION_PORT_VERSION } from '@agntia/sdk';
+import { MarketingClient, TOOLS, toParentEvent, parseAuthorizedSnapshot, SEGMENTATION_PORT_VERSION, segmentAuthorizedSnapshot } from '@agntia/sdk';
 import { CONTRACT_VERSION, MarketingError, PARENT_EVENT_MAP } from '@agntia/contracts';
 
 assert.equal(SEGMENTATION_PORT_VERSION, '1.0.0');
 const snapshot = {snapshotRef:'snap',criteriaRef:'rule',revision:'rev',rule:{purpose:'marketing',channel:'email'},contacts:[]};
 assert.deepEqual(parseAuthorizedSnapshot(snapshot).contacts, []);
+const segmented = segmentAuthorizedSnapshot({...snapshot, contacts:[{subjectRef:'a',country:'ES',locale:'es',lifecycleStage:'lead',interestTopic:'software',engagedDays:0,isBusiness:true,consent:{marketing:true},suppressed:false}]});
+assert.deepEqual(segmented.eligibleRefs,['a']);
+assert.equal(segmented.metrics.eligibleCount,1);
 assert.throws(() => parseAuthorizedSnapshot({...snapshot,tenantId:'foreign'}));
 const previewTool = TOOLS.find(t => t.name === 'marketing_audience_preview');
 assert.ok(previewTool);
