@@ -35,9 +35,21 @@ install(join(npmDir, `agntia-sdk-${VERSION}.tgz`));
 writeFileSync(
   join(consumer, 'check.mjs'),
   `import assert from 'node:assert/strict';
-import { MarketingClient, TOOLS, toParentEvent } from '@agntia/sdk';
+import { MarketingClient, TOOLS, toParentEvent, parseAuthorizedSnapshot, SEGMENTATION_PORT_VERSION } from '@agntia/sdk';
 import { CONTRACT_VERSION, MarketingError, PARENT_EVENT_MAP } from '@agntia/contracts';
 
+assert.equal(SEGMENTATION_PORT_VERSION, '1.0.0');
+const snapshot = {snapshotRef:'snap',criteriaRef:'rule',revision:'rev',rule:{purpose:'marketing',channel:'email'},contacts:[]};
+assert.deepEqual(parseAuthorizedSnapshot(snapshot).contacts, []);
+assert.throws(() => parseAuthorizedSnapshot({...snapshot,tenantId:'foreign'}));
+const previewTool = TOOLS.find(t => t.name === 'marketing_audience_preview');
+assert.ok(previewTool);
+await assert.rejects(previewTool.invoke({call:async()=>{throw Error('unexpected network');}}, {rule:{}}), /runtime_claim_required/);
+const keys = [];
+const stub = {call:async opts => {keys.push(opts.idempotencyKey); return {body:{}};}};
+await previewTool.invoke(stub,{rule:{}},{idempotencyKey:'claim-stable'});
+await previewTool.invoke(stub,{rule:{}},{idempotencyKey:'claim-stable'});
+assert.deepEqual(keys,['claim-stable','claim-stable']);
 assert.match(CONTRACT_VERSION, /^\\d+\\.\\d+\\.\\d+$/);
 
 const calls = [];
