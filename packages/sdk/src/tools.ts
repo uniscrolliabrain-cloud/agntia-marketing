@@ -10,11 +10,21 @@ import type { MarketingClient } from './client';
  */
 const NoTenant = z.object({}).strict();
 
+export interface ToolInvocationContext {
+  /** Stable key supplied by the governed runtime, never by model input. */
+  idempotencyKey: string;
+}
+
+function claimKey(context?: ToolInvocationContext): string {
+  if (!context?.idempotencyKey.trim()) throw new Error('runtime_claim_required');
+  return context.idempotencyKey;
+}
+
 export interface ToolDefinition {
   name: string;
   description: string;
   input: z.ZodTypeAny;
-  invoke: (client: MarketingClient, input: unknown) => Promise<unknown>;
+  invoke: (client: MarketingClient, input: unknown, context?: ToolInvocationContext) => Promise<unknown>;
 }
 
 export const TOOLS: ToolDefinition[] = [
@@ -42,7 +52,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'marketing_audience_preview',
     description: 'Cuenta elegibles para una regla, sin exportar la lista.',
     input: z.object({ rule: z.record(z.unknown()) }).strict(),
-    invoke: async (client, input) => {
+    invoke: async (client, input, context) => {
       const { rule } = input as { rule: unknown };
       return (
         await client.call({
@@ -50,7 +60,7 @@ export const TOOLS: ToolDefinition[] = [
           method: 'POST',
           path: '/v1/marketing/audiences/previews',
           body: rule,
-          idempotencyKey: `tool_preview_${crypto.randomUUID().slice(0, 12)}`,
+          idempotencyKey: claimKey(context),
         })
       ).body;
     },
@@ -59,14 +69,14 @@ export const TOOLS: ToolDefinition[] = [
     name: 'marketing_creative_propose',
     description: 'Propone una revisión de creatividad; no envía.',
     input: z.object({ revision: z.record(z.unknown()) }).strict(),
-    invoke: async (client, input) =>
+    invoke: async (client, input, context) =>
       (
         await client.call({
           capability: 'marketing.creative.write',
           method: 'POST',
           path: '/v1/marketing/creatives',
           body: input,
-          idempotencyKey: `tool_creative_${crypto.randomUUID().slice(0, 12)}`,
+          idempotencyKey: claimKey(context),
         })
       ).body,
   },
