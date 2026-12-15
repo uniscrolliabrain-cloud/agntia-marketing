@@ -50,9 +50,9 @@ assert.deepEqual(pkg.manifest.capabilities.map(c=>c.id),Object.keys(pkg.executor
 const result=await pkg.executors.marketing_segment_audience({snapshotRef:'snap',criteriaRef:'rule',revision:'rev'},{tenantId:'tenant',actorId:'actor',idempotencyKey:'claim',signal:new AbortController().signal});
 assert.equal(result.output.metrics.eligibleCount,0);
 const fixtures = {
-  '/v1/marketing/campaigns/cmp_1': {id:'cmp_1',version:2,state:'draft',privateField:'omit'},
-  '/v1/marketing/reports/rep_1': {id:'rep_1',hash:'synthetic',generatedAt:'2026-12-15T00:00:00Z',expiresAt:'2026-12-16T00:00:00Z',stale:false,metrics:[{name:'orders',kind:'descriptive',value:null,coverage:0,freshnessMinutes:null}],datasetRefs:['omit']},
-  '/v1/marketing/briefs': [{id:'brf_1',version:1,status:'draft',privateField:'omit'}],
+  '/v1/marketing/campaigns/cmp_1': {tenantId:'tenant',id:'cmp_1',version:2,state:'draft',privateField:'omit'},
+  '/v1/marketing/reports/rep_1': {tenantId:'tenant',id:'rep_1',hash:'synthetic',generatedAt:'2026-12-15T00:00:00Z',expiresAt:'2026-12-16T00:00:00Z',stale:false,metrics:[{name:'orders',kind:'descriptive',value:null,coverage:0,freshnessMinutes:null}],datasetRefs:['omit']},
+  '/v1/marketing/briefs': [{tenantId:'tenant',id:'brf_1',version:1,status:'draft',privateField:'omit'}],
 };
 const boundCalls=[];
 const host={resolveClient:async request=>{

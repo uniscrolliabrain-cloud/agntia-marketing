@@ -69,6 +69,11 @@ export function createMarketingCapabilityPackage(reader: AuthorizedSnapshotReade
     const tool=findTool(d.id);if(!tool)throw Error('MARKETING_TOOL_MISSING');
     const result=await tool.invoke(client,input,ctx);
     ctx.signal.throwIfAborted();
+    // The service returns tenantId on all three persisted resource records.
+    // Reject a foreign record even when its resource ID happens to match.
+    // The host still owns authorization; this is a second boundary check.
+    const scope=z.object({tenantId:ID}).parse(result);
+    if(scope.tenantId!==ctx.tenantId)throw Error('MARKETING_TENANT_BINDING_MISMATCH');
     const output=d.output.parse(result);
     if(output.id!==input[d.field])throw Error('MARKETING_RESOURCE_BINDING_MISMATCH');
     return {output,outcome:'confirmed' as const};
