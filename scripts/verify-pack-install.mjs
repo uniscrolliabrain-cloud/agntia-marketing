@@ -35,7 +35,7 @@ install(join(npmDir, `agntia-marketing-sdk-${VERSION}.tgz`));
 writeFileSync(
   join(consumer, 'check.mjs'),
   `import assert from 'node:assert/strict';
-import { MarketingClient, TOOLS, toParentEvent, parseAuthorizedSnapshot, SEGMENTATION_PORT_VERSION, segmentAuthorizedSnapshot } from '@agntia/marketing-sdk';
+import { MarketingClient, TOOLS, toParentEvent, parseAuthorizedSnapshot, SEGMENTATION_PORT_VERSION, segmentAuthorizedSnapshot, createMarketingCapabilityPackage } from '@agntia/marketing-sdk';
 import { CONTRACT_VERSION, MarketingError, PARENT_EVENT_MAP } from '@agntia/marketing-contracts';
 
 assert.equal(SEGMENTATION_PORT_VERSION, '1.0.0');
@@ -44,12 +44,17 @@ assert.deepEqual(parseAuthorizedSnapshot(snapshot).contacts, []);
 const segmented = segmentAuthorizedSnapshot({...snapshot, contacts:[{subjectRef:'a',country:'ES',locale:'es',lifecycleStage:'lead',interestTopic:'software',engagedDays:0,isBusiness:true,consent:{marketing:true},suppressed:false}]});
 assert.deepEqual(segmented.eligibleRefs,['a']);
 assert.equal(segmented.metrics.eligibleCount,1);
+const pkg = createMarketingCapabilityPackage({resolveAuthorizedSnapshot:async()=>snapshot});
+assert.equal(pkg.manifest.packageName,'@agntia/marketing-sdk');
+assert.deepEqual(pkg.manifest.capabilities.map(c=>c.id),Object.keys(pkg.executors));
+const result=await pkg.executors.marketing_segment_audience({snapshotRef:'snap',criteriaRef:'rule',revision:'rev'},{tenantId:'tenant',actorId:'actor',idempotencyKey:'claim',signal:new AbortController().signal});
+assert.equal(result.output.metrics.eligibleCount,0);
 assert.throws(() => parseAuthorizedSnapshot({...snapshot,tenantId:'foreign'}));
 const previewTool = TOOLS.find(t => t.name === 'marketing_audience_preview');
 assert.ok(previewTool);
 await assert.rejects(previewTool.invoke({call:async()=>{throw Error('unexpected network');}}, {rule:{}}), /runtime_claim_required/);
 const keys = [];
-const stub = {call:async opts => {keys.push(opts.idempotencyKey); return {body:{eligibleCount:0,excludedCount:0,ruleHash:'synthetic'}};}};
+const stub = {call:async opts => {keys.push(opts.idempotencyKey); return {body:{status:'ok',operationId:'op_test',payload:{eligibleCount:0,excludedCount:0,ruleHash:'synthetic'}}};}};
 await previewTool.invoke(stub,{rule:{purpose:'marketing',channel:'email'}},{idempotencyKey:'claim-stable'});
 await previewTool.invoke(stub,{rule:{purpose:'marketing',channel:'email'}},{idempotencyKey:'claim-stable'});
 assert.deepEqual(keys,['claim-stable','claim-stable']);

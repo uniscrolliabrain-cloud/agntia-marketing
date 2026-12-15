@@ -46,7 +46,7 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Estado y version de una campaña.',
     input: z.object({ campaignId: z.string().min(1) }).strict(),
     invoke: async (client, input) => {
-      const { campaignId } = input as { campaignId: string };
+      const { campaignId } = z.object({campaignId:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict().parse(input);
       return (await client.call({ capability: 'marketing.campaign.preview', method: 'GET', path: `/v1/marketing/campaigns/${campaignId}` })).body;
     },
   },
@@ -67,24 +67,27 @@ export const TOOLS: ToolDefinition[] = [
           signal: context?.signal,
         })
       ).body;
-      return z.object({eligibleCount:z.number().int().nonnegative(),excludedCount:z.number().int().nonnegative(),ruleHash:z.string().min(1)}).parse(response);
+      const envelope=z.object({status:z.literal('ok'),operationId:z.string().min(1),payload:z.object({eligibleCount:z.number().int().nonnegative(),excludedCount:z.number().int().nonnegative(),ruleHash:z.string().min(1)})}).parse(response);
+      return envelope;
     },
   },
   {
     name: 'marketing_creative_propose',
     description: 'Propone una revisión de creatividad; no envía.',
     input: z.object({ creativeId: z.string().min(1).max(128).optional(), revision: CreativeRevisionSchema }).strict(),
-    invoke: async (client, input, context) =>
-      (
+    invoke: async (client, input, context) => {
+      const key=claimKey(context);
+      return (
         await client.call({
           capability: 'marketing.creative.write',
           method: 'POST',
           path: '/v1/marketing/creatives',
           body: z.object({creativeId:z.string().min(1).max(128).optional(),revision:CreativeRevisionSchema}).strict().parse(input),
-          idempotencyKey: claimKey(context),
+          idempotencyKey: key,
           signal: context?.signal,
         })
-      ).body,
+      ).body;
+    },
   },
   {
     name: 'marketing_metrics_read',
@@ -107,7 +110,7 @@ export const TOOLS: ToolDefinition[] = [
     description: 'Lee un snapshot de reporte.',
     input: z.object({ reportId: z.string().min(1) }).strict(),
     invoke: async (client, input) => {
-      const { reportId } = input as { reportId: string };
+      const { reportId } = z.object({reportId:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict().parse(input);
       return (await client.call({ capability: 'marketing.report.read', method: 'GET', path: `/v1/marketing/reports/${reportId}` })).body;
     },
   },
