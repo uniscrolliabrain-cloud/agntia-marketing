@@ -18,6 +18,7 @@ export interface CallOptions {
   path: string;
   body?: unknown;
   idempotencyKey?: string;
+  signal?: AbortSignal;
 }
 
 export interface CallResult<T = unknown> {
@@ -26,6 +27,12 @@ export interface CallResult<T = unknown> {
 }
 
 const ALLOWED_PATH = /^\/v1\/marketing\/[a-z0-9\-/:]+$/i;
+// Opaque campaign/report IDs emitted by the service may contain underscores.
+// Admit that spelling only on these two exact resource routes and read scopes.
+const OPAQUE_READ_PATHS = {
+  'marketing.campaign.preview': /^\/v1\/marketing\/campaigns\/[A-Za-z0-9_-]{1,128}$/,
+  'marketing.report.read': /^\/v1\/marketing\/reports\/[A-Za-z0-9_-]{1,128}$/,
+} as const;
 
 export class MarketingClient {
   constructor(private readonly options: ClientOptions) {
@@ -34,7 +41,21 @@ export class MarketingClient {
   }
 
   async call<T = unknown>(opts: CallOptions): Promise<CallResult<T>> {
-    if (!ALLOWED_PATH.test(opts.path)) throw new Error('path_not_allowlisted');
+    opts.signal?.throwIfAborted();
+    const [path,query,...extra] = opts.path.split('?');
+    const exactReadPath = opts.method === 'GET' && query === undefined &&
+      (opts.capability === 'marketing.campaign.preview' || opts.capability === 'marketing.report.read') &&
+      !!path && OPAQUE_READ_PATHS[opts.capability].test(path);
+    if (!path || (!ALLOWED_PATH.test(path) && !exactReadPath) || extra.length || path.split('/').some(part=>part==='.'||part==='..'))
+      throw new Error('path_not_allowlisted');
+    if (query !== undefined) {
+      const params = new URLSearchParams(query);
+      const entries = [...params.entries()];
+      if (opts.method !== 'GET' || opts.capability !== 'marketing.observation.read' ||
+          path !== '/v1/marketing/observations' || entries.length !== 1 ||
+          entries[0]?.[0] !== 'metric' || !entries[0][1].trim() || entries[0][1].length > 80)
+        throw new Error('query_not_allowlisted');
+    }
     if (opts.method === 'POST' && !opts.idempotencyKey) throw new Error('idempotency_key_required');
     const fetchImpl = this.options.fetchImpl ?? fetch;
     const headers: Record<string, string> = {
@@ -47,6 +68,8 @@ export class MarketingClient {
 
     const response = await fetchImpl(`${this.options.baseUrl}${opts.path}`, {
       method: opts.method,
+      redirect: 'error',
+      signal: opts.signal,
       headers,
       body: opts.method === 'POST' ? JSON.stringify(opts.body ?? {}) : undefined,
     });

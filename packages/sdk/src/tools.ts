@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PARENT_EVENT_MAP, type ServiceEvent } from '@agntia/contracts';
+import { PARENT_EVENT_MAP, AudienceRuleSchema, CreativeRevisionSchema, type ServiceEvent } from '@agntia/contracts';
 import type { MarketingClient } from './client';
 
 /**
@@ -10,11 +10,23 @@ import type { MarketingClient } from './client';
  */
 const NoTenant = z.object({}).strict();
 
+export interface ToolInvocationContext {
+  /** Stable key supplied by the governed runtime, never by model input. */
+  idempotencyKey: string;
+  signal?: AbortSignal;
+}
+
+function claimKey(context?: ToolInvocationContext): string {
+  context?.signal?.throwIfAborted();
+  if (!context?.idempotencyKey.trim()) throw new Error('runtime_claim_required');
+  return context.idempotencyKey;
+}
+
 export interface ToolDefinition {
   name: string;
   description: string;
   input: z.ZodTypeAny;
-  invoke: (client: MarketingClient, input: unknown) => Promise<unknown>;
+  invoke: (client: MarketingClient, input: unknown, context?: ToolInvocationContext) => Promise<unknown>;
 }
 
 export const TOOLS: ToolDefinition[] = [
@@ -22,9 +34,9 @@ export const TOOLS: ToolDefinition[] = [
     name: 'marketing_brief_read',
     description: 'Lee un brief por id.',
     input: z.object({ briefId: z.string().min(1) }).strict(),
-    invoke: async (client, input) => {
+    invoke: async (client, input, context) => {
       const { briefId } = input as { briefId: string };
-      const res = await client.call({ capability: 'marketing.brief.read', method: 'GET', path: '/v1/marketing/briefs' });
+      const res = await client.call({ capability: 'marketing.brief.read', method: 'GET', path: '/v1/marketing/briefs', signal:context?.signal });
       const briefs = res.body as Array<{ id: string }>;
       return briefs.find((b) => b.id === briefId) ?? null;
     },
@@ -33,50 +45,57 @@ export const TOOLS: ToolDefinition[] = [
     name: 'marketing_campaign_status',
     description: 'Estado y version de una campaña.',
     input: z.object({ campaignId: z.string().min(1) }).strict(),
-    invoke: async (client, input) => {
-      const { campaignId } = input as { campaignId: string };
-      return (await client.call({ capability: 'marketing.campaign.preview', method: 'GET', path: `/v1/marketing/campaigns/${campaignId}` })).body;
+    invoke: async (client, input, context) => {
+      const { campaignId } = z.object({campaignId:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict().parse(input);
+      return (await client.call({ capability: 'marketing.campaign.preview', method: 'GET', path: `/v1/marketing/campaigns/${campaignId}`, signal:context?.signal })).body;
     },
   },
   {
     name: 'marketing_audience_preview',
     description: 'Cuenta elegibles para una regla, sin exportar la lista.',
-    input: z.object({ rule: z.record(z.unknown()) }).strict(),
-    invoke: async (client, input) => {
-      const { rule } = input as { rule: unknown };
-      return (
+    input: z.object({ rule: AudienceRuleSchema }).strict(),
+    invoke: async (client, input, context) => {
+      const key = claimKey(context);
+      const { rule } = z.object({rule:AudienceRuleSchema}).strict().parse(input);
+      const response = (
         await client.call({
           capability: 'marketing.audience.preview',
           method: 'POST',
           path: '/v1/marketing/audiences/previews',
           body: rule,
-          idempotencyKey: `tool_preview_${crypto.randomUUID().slice(0, 12)}`,
+          idempotencyKey: key,
+          signal: context?.signal,
         })
       ).body;
+      const envelope=z.object({status:z.literal('ok'),operationId:z.string().min(1),payload:z.object({eligibleCount:z.number().int().nonnegative(),excludedCount:z.number().int().nonnegative(),ruleHash:z.string().min(1)})}).parse(response);
+      return envelope;
     },
   },
   {
     name: 'marketing_creative_propose',
     description: 'Propone una revisión de creatividad; no envía.',
-    input: z.object({ revision: z.record(z.unknown()) }).strict(),
-    invoke: async (client, input) =>
-      (
+    input: z.object({ creativeId: z.string().min(1).max(128).optional(), revision: CreativeRevisionSchema }).strict(),
+    invoke: async (client, input, context) => {
+      const key=claimKey(context);
+      return (
         await client.call({
           capability: 'marketing.creative.write',
           method: 'POST',
           path: '/v1/marketing/creatives',
-          body: input,
-          idempotencyKey: `tool_creative_${crypto.randomUUID().slice(0, 12)}`,
+          body: z.object({creativeId:z.string().min(1).max(128).optional(),revision:CreativeRevisionSchema}).strict().parse(input),
+          idempotencyKey: key,
+          signal: context?.signal,
         })
-      ).body,
+      ).body;
+    },
   },
   {
     name: 'marketing_metrics_read',
     description: 'Lee observaciones por métrica.',
-    input: z.object({ metric: z.string().min(1) }).strict(),
-    invoke: async (client, input) => {
+    input: z.object({ metric: z.string().min(1).max(80) }).strict(),
+    invoke: async (client, input, context) => {
       const { metric } = input as { metric: string };
-      return (await client.call({ capability: 'marketing.observation.read', method: 'GET', path: `/v1/marketing/observations?metric=${encodeURIComponent(metric)}` })).body;
+      return (await client.call({ capability: 'marketing.observation.read', method: 'GET', path: `/v1/marketing/observations?metric=${encodeURIComponent(metric)}`, signal:context?.signal })).body;
     },
   },
   {
@@ -90,9 +109,9 @@ export const TOOLS: ToolDefinition[] = [
     name: 'marketing_report_read',
     description: 'Lee un snapshot de reporte.',
     input: z.object({ reportId: z.string().min(1) }).strict(),
-    invoke: async (client, input) => {
-      const { reportId } = input as { reportId: string };
-      return (await client.call({ capability: 'marketing.report.read', method: 'GET', path: `/v1/marketing/reports/${reportId}` })).body;
+    invoke: async (client, input, context) => {
+      const { reportId } = z.object({reportId:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict().parse(input);
+      return (await client.call({ capability: 'marketing.report.read', method: 'GET', path: `/v1/marketing/reports/${reportId}`, signal:context?.signal })).body;
     },
   },
   {

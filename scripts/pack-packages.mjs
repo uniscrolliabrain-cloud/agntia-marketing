@@ -25,14 +25,14 @@ const VERSION = '0.1.0';
 const PACKAGES = [
   {
     dir: 'packages/contracts',
-    name: '@agntia/contracts',
+    name: '@agntia/marketing-contracts',
     dependencies: { zod: '^3.24.1' },
     description: 'Contratos de agntia-marketing: envelope v1, DTO Zod, eventos y errores seguros.',
   },
   {
     dir: 'packages/sdk',
-    name: '@agntia/sdk',
-    dependencies: { '@agntia/contracts': VERSION, zod: '^3.24.1' },
+    name: '@agntia/marketing-sdk',
+    dependencies: { '@agntia/marketing-contracts': VERSION, zod: '^3.24.1' },
     description: 'Cliente allowlist, 8 tools y bridge de eventos al padre para agntia-marketing.',
   },
 ];
@@ -48,7 +48,7 @@ function addEsmExtensions(dir) {
     }
     if (!path.endsWith('.js') && !path.endsWith('.d.ts')) continue;
     const before = readFileSync(path, 'utf8');
-    const after = before.replace(/(from\s+')(\.\.?\/[^']*)(')/g, (match, open, specifier, close) =>
+    const after = before.replaceAll("'@agntia/contracts'", "'@agntia/marketing-contracts'").replaceAll('"@agntia/contracts"', '"@agntia/marketing-contracts"').replace(/(from\s+')(\.\.?\/[^']*)(')/g, (match, open, specifier, close) =>
       /\.[a-z]+$/i.test(specifier) ? match : `${open}${specifier}.js${close}`,
     );
     if (after !== before) {
@@ -81,6 +81,7 @@ for (const pkg of PACKAGES) {
         name: pkg.name,
         version: VERSION,
         description: pkg.description,
+        private: true,
         type: 'module',
         main: './index.js',
         types: './index.d.ts',
