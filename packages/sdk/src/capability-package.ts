@@ -37,9 +37,20 @@ const readDefinitions = [
   {id:'marketing_report_read',name:'Resumen de reporte',permission:'marketing.report.read',field:'reportId',output:z.object({id:ID,hash:z.string().min(1),generatedAt:z.string(),expiresAt:z.string(),stale:z.boolean(),metrics:z.array(z.object({name:z.string(),kind:z.string(),value:z.number().nullable(),coverage:z.number(),freshnessMinutes:z.number().nullable()})).max(500)})},
   {id:'marketing_brief_read',name:'Estado de brief',permission:'marketing.brief.read',field:'briefId',output:z.object({id:ID,version:z.number().int().nonnegative(),status:z.enum(['draft','accepted'])})},
 ] as const;
+const outputProperties = {
+  marketing_campaign_status:{id:{type:'string'},version:{type:'integer',minimum:0},state:{type:'string',enum:['draft','previewed','approved','queued','sending','sent','failed','unknown','paused','cancelled','reconciled']}},
+  marketing_report_read:{id:{type:'string'},hash:{type:'string'},generatedAt:{type:'string'},expiresAt:{type:'string'},stale:{type:'boolean'},metrics:{type:'array',maxItems:500,items:{type:'object',properties:{name:{type:'string'},kind:{type:'string'},value:{type:['number','null']},coverage:{type:'number'},freshnessMinutes:{type:['number','null']}},required:['name','kind','value','coverage','freshnessMinutes'],additionalProperties:false}}},
+  marketing_brief_read:{id:{type:'string'},version:{type:'integer',minimum:0},status:{type:'string',enum:['draft','accepted']}},
+};
 const readContracts=readDefinitions.map(d=>({
   id:d.id,version:'1.0.0',name:d.name,description:'Lectura de resumen autorizado; sin datos privados ni efectos.',
-  kind:'tool' as const,inputs:{schema:{type:'object',properties:{[d.field]:{type:'string',minLength:1,maxLength:128,pattern:'^[A-Za-z0-9_-]+
+  kind:'tool' as const,inputs:{schema:{type:'object',properties:{[d.field]:{type:'string',minLength:1,maxLength:128,pattern:'^[A-Za-z0-9_-]+$'}},required:[d.field],additionalProperties:false}},
+  outputs:{schema:{type:'object',properties:outputProperties[d.id],required:Object.keys(outputProperties[d.id]),additionalProperties:false}},
+  preconditions:['Host resuelve cliente delegado vigente para actor, tenant, operación y recurso exactos.'],
+  sideEffects:[{kind:'read' as const,target:d.id,reversible:true}],permissions:[d.permission],risk:'medium' as const,
+  cost:{},idempotency:'idempotent' as const,retryable:false,compensatable:false,requiresApproval:false,tags:['marketing','read'],
+}));
+export const marketingManifest = {
   packageName:'@agntia/marketing-sdk',version:'0.1.0',contractVersion:1 as const,
   origin:'agntia-marketing',capabilities:[marketingSegmentContract,...readContracts],
 };
@@ -49,7 +60,7 @@ const readContracts=readDefinitions.map(d=>({
 export function createMarketingCapabilityPackage(reader: AuthorizedSnapshotReader, host?: MarketingReadHost) {
   if(typeof reader?.resolveAuthorizedSnapshot!=='function')throw Error('MARKETING_SNAPSHOT_READER_REQUIRED');
   const read=(d:typeof readDefinitions[number])=>async(raw:unknown,ctx:MarketingExecutionContext)=>{
-    const input=z.object({[d.field]:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict().parse(raw);
+    const input:Record<string,string>=z.object({[d.field]:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict().parse(raw);
     if(!ctx?.tenantId?.trim()||!ctx.actorId?.trim()||!ctx.idempotencyKey?.trim()||!ctx.signal)throw Error('MARKETING_EXECUTION_CONTEXT_REQUIRED');
     ctx.signal.throwIfAborted();
     if(!host)throw Error('MARKETING_DELEGATED_CLIENT_REQUIRED');
@@ -84,43 +95,6 @@ export function createMarketingCapabilityPackage(reader: AuthorizedSnapshotReade
       marketing_campaign_status:read(readDefinitions[0]),
       marketing_report_read:read(readDefinitions[1]),
       marketing_brief_read:read(readDefinitions[2]),
-    },
-  };
-}
-}},required:[d.field],additionalProperties:false}},
-  outputs:{schema:{type:'object',properties:{id:{type:'string'}},required:['id']}},
-  preconditions:['Host resuelve cliente delegado vigente para actor, tenant, operación y recurso exactos.'],
-  sideEffects:[{kind:'read' as const,target:d.id,reversible:true}],permissions:[d.permission],risk:'medium' as const,
-  cost:{},idempotency:'idempotent' as const,retryable:false,compensatable:false,requiresApproval:false,tags:['marketing','read'],
-}));
-export const marketingManifest = {
-  packageName:'@agntia/marketing-sdk',version:'0.1.0',contractVersion:1 as const,
-  origin:'agntia-marketing',capabilities:[marketingSegmentContract],
-};
-
-/** Factory is a composition boundary, not a grant. No global mutable reader.
- * C8 loader must pin the final artifact and the host must authorize the read. */
-export function createMarketingCapabilityPackage(reader: AuthorizedSnapshotReader) {
-  if(typeof reader?.resolveAuthorizedSnapshot!=='function')throw Error('MARKETING_SNAPSHOT_READER_REQUIRED');
-  return {
-    manifest:structuredClone(marketingManifest),
-    executors:{
-      marketing_segment_audience:async (raw:unknown,ctx:MarketingExecutionContext)=>{
-        const request=SegmentAudienceInput.parse(raw);
-        if(!ctx?.tenantId?.trim()||!ctx.actorId?.trim()||!ctx.idempotencyKey?.trim()||!ctx.signal)
-          throw Error('MARKETING_EXECUTION_CONTEXT_REQUIRED');
-        ctx.signal.throwIfAborted();
-        const projection=parseAuthorizedSnapshot(await reader.resolveAuthorizedSnapshot(Object.freeze({...request,
-          tenantId:ctx.tenantId,actorId:ctx.actorId,idempotencyKey:ctx.idempotencyKey,signal:ctx.signal})));
-        ctx.signal.throwIfAborted();
-        if(projection.snapshotRef!==request.snapshotRef||projection.criteriaRef!==request.criteriaRef||projection.revision!==request.revision)
-          throw Error('MARKETING_SNAPSHOT_BINDING_MISMATCH');
-        const result=segmentAuthorizedSnapshot(projection);
-        // Keep subject references and per-contact reasons inside the SDK.
-        // Neither the model nor the parent execution receipt receives a list.
-        const {version,snapshotRef,criteriaRef,revision,metrics}=result;
-        return {output:{version,snapshotRef,criteriaRef,revision,metrics},outcome:'confirmed' as const};
-      },
     },
   };
 }

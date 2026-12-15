@@ -8,6 +8,7 @@ describe('governed C8 reads',()=>{
   const resolveClient=vi.fn(async()=>new MarketingClient({baseUrl:'https://synthetic.test',token:'synthetic',fetchImpl}));
   const pkg=createMarketingCapabilityPackage(reader,{resolveClient});
   expect(pkg.manifest.capabilities.map(c=>c.id)).toEqual(Object.keys(pkg.executors));
+  expect(pkg.manifest.capabilities.find(c=>c.id==='marketing_campaign_status')?.outputs.schema.required).toEqual(['id','version','state']);
   const result=await pkg.executors.marketing_campaign_status({campaignId:'cmp_1'},ctx);
   expect(resolveClient).toHaveBeenCalledWith({...ctx,capabilityId:'marketing_campaign_status',input:{campaignId:'cmp_1'}});
   expect(result.output).toEqual({id:'cmp_1',version:2,state:'draft'});
