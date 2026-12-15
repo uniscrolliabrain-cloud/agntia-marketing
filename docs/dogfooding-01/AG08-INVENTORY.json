@@ -2,7 +2,7 @@
   "schemaVersion": "1.0",
   "repository": "uniscrolliabrain-cloud/agntia-marketing",
   "sourceBase": "8dcb14515cc19b7a3b7c394857c37d7a65c603ca",
-  "codeSha": "5ab2edc81ffdf5880831c1cea36e5b21936a022f",
+  "codeSha": "03476207629e3c01d81d64f6502aebdeaa3fd612",
   "package": {
     "proposedName": "@agntia/marketing-sdk",
     "version": "0.1.0",
@@ -29,12 +29,13 @@
       "originCommit": null,
       "existingPermission": "marketing.brief.read",
       "semanticAlias": null,
-      "state": "sdk_only",
-      "blocker": "Host delegated client",
+      "state": "exported_source",
+      "blocker": "Host delegated client exact resource and real clean consumer pending",
       "installed": false,
       "published": false,
       "authorized": false,
-      "verified": false
+      "verified": false,
+      "c8Symbol": "packages/sdk/src/capability-package.ts#createMarketingCapabilityPackage"
     },
     {
       "nativeId": "marketing_campaign_status",
@@ -42,12 +43,13 @@
       "originCommit": null,
       "existingPermission": "marketing.campaign.preview",
       "semanticAlias": null,
-      "state": "sdk_only",
-      "blocker": "Host delegated client",
+      "state": "exported_source",
+      "blocker": "Host delegated client exact resource and real clean consumer pending",
       "installed": false,
       "published": false,
       "authorized": false,
-      "verified": false
+      "verified": false,
+      "c8Symbol": "packages/sdk/src/capability-package.ts#createMarketingCapabilityPackage"
     },
     {
       "nativeId": "marketing_audience_preview",
@@ -107,12 +109,13 @@
       "originCommit": null,
       "existingPermission": "marketing.report.read",
       "semanticAlias": null,
-      "state": "sdk_only",
-      "blocker": "Host delegated client",
+      "state": "exported_source",
+      "blocker": "Host delegated client exact resource and real clean consumer pending",
       "installed": false,
       "published": false,
       "authorized": false,
-      "verified": false
+      "verified": false,
+      "c8Symbol": "packages/sdk/src/capability-package.ts#createMarketingCapabilityPackage"
     },
     {
       "nativeId": "marketing_integration_health",
