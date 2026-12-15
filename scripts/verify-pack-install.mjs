@@ -29,14 +29,14 @@ const install = (tarball) =>
 
 // Contratos primero: así `@agntia/sdk` ve su dependencia ya resuelta y no se
 // intenta bajar `@agntia/contracts` del registro, donde no existe.
-install(join(npmDir, `agntia-contracts-${VERSION}.tgz`));
-install(join(npmDir, `agntia-sdk-${VERSION}.tgz`));
+install(join(npmDir, `agntia-marketing-contracts-${VERSION}.tgz`));
+install(join(npmDir, `agntia-marketing-sdk-${VERSION}.tgz`));
 
 writeFileSync(
   join(consumer, 'check.mjs'),
   `import assert from 'node:assert/strict';
-import { MarketingClient, TOOLS, toParentEvent, parseAuthorizedSnapshot, SEGMENTATION_PORT_VERSION, segmentAuthorizedSnapshot } from '@agntia/sdk';
-import { CONTRACT_VERSION, MarketingError, PARENT_EVENT_MAP } from '@agntia/contracts';
+import { MarketingClient, TOOLS, toParentEvent, parseAuthorizedSnapshot, SEGMENTATION_PORT_VERSION, segmentAuthorizedSnapshot } from '@agntia/marketing-sdk';
+import { CONTRACT_VERSION, MarketingError, PARENT_EVENT_MAP } from '@agntia/marketing-contracts';
 
 assert.equal(SEGMENTATION_PORT_VERSION, '1.0.0');
 const snapshot = {snapshotRef:'snap',criteriaRef:'rule',revision:'rev',rule:{purpose:'marketing',channel:'email'},contacts:[]};
@@ -49,9 +49,9 @@ const previewTool = TOOLS.find(t => t.name === 'marketing_audience_preview');
 assert.ok(previewTool);
 await assert.rejects(previewTool.invoke({call:async()=>{throw Error('unexpected network');}}, {rule:{}}), /runtime_claim_required/);
 const keys = [];
-const stub = {call:async opts => {keys.push(opts.idempotencyKey); return {body:{}};}};
-await previewTool.invoke(stub,{rule:{}},{idempotencyKey:'claim-stable'});
-await previewTool.invoke(stub,{rule:{}},{idempotencyKey:'claim-stable'});
+const stub = {call:async opts => {keys.push(opts.idempotencyKey); return {body:{eligibleCount:0,excludedCount:0,ruleHash:'synthetic'}};}};
+await previewTool.invoke(stub,{rule:{purpose:'marketing',channel:'email'}},{idempotencyKey:'claim-stable'});
+await previewTool.invoke(stub,{rule:{purpose:'marketing',channel:'email'}},{idempotencyKey:'claim-stable'});
 assert.deepEqual(keys,['claim-stable','claim-stable']);
 assert.match(CONTRACT_VERSION, /^\\d+\\.\\d+\\.\\d+$/);
 

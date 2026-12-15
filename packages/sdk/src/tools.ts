@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PARENT_EVENT_MAP, type ServiceEvent } from '@agntia/contracts';
+import { PARENT_EVENT_MAP, AudienceRuleSchema, CreativeRevisionSchema, type ServiceEvent } from '@agntia/contracts';
 import type { MarketingClient } from './client';
 
 /**
@@ -13,9 +13,11 @@ const NoTenant = z.object({}).strict();
 export interface ToolInvocationContext {
   /** Stable key supplied by the governed runtime, never by model input. */
   idempotencyKey: string;
+  signal?: AbortSignal;
 }
 
 function claimKey(context?: ToolInvocationContext): string {
+  context?.signal?.throwIfAborted();
   if (!context?.idempotencyKey.trim()) throw new Error('runtime_claim_required');
   return context.idempotencyKey;
 }
@@ -51,39 +53,43 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: 'marketing_audience_preview',
     description: 'Cuenta elegibles para una regla, sin exportar la lista.',
-    input: z.object({ rule: z.record(z.unknown()) }).strict(),
+    input: z.object({ rule: AudienceRuleSchema }).strict(),
     invoke: async (client, input, context) => {
-      const { rule } = input as { rule: unknown };
-      return (
+      const key = claimKey(context);
+      const { rule } = z.object({rule:AudienceRuleSchema}).strict().parse(input);
+      const response = (
         await client.call({
           capability: 'marketing.audience.preview',
           method: 'POST',
           path: '/v1/marketing/audiences/previews',
           body: rule,
-          idempotencyKey: claimKey(context),
+          idempotencyKey: key,
+          signal: context?.signal,
         })
       ).body;
+      return z.object({eligibleCount:z.number().int().nonnegative(),excludedCount:z.number().int().nonnegative(),ruleHash:z.string().min(1)}).parse(response);
     },
   },
   {
     name: 'marketing_creative_propose',
     description: 'Propone una revisión de creatividad; no envía.',
-    input: z.object({ revision: z.record(z.unknown()) }).strict(),
+    input: z.object({ creativeId: z.string().min(1).max(128).optional(), revision: CreativeRevisionSchema }).strict(),
     invoke: async (client, input, context) =>
       (
         await client.call({
           capability: 'marketing.creative.write',
           method: 'POST',
           path: '/v1/marketing/creatives',
-          body: input,
+          body: z.object({creativeId:z.string().min(1).max(128).optional(),revision:CreativeRevisionSchema}).strict().parse(input),
           idempotencyKey: claimKey(context),
+          signal: context?.signal,
         })
       ).body,
   },
   {
     name: 'marketing_metrics_read',
     description: 'Lee observaciones por métrica.',
-    input: z.object({ metric: z.string().min(1) }).strict(),
+    input: z.object({ metric: z.string().min(1).max(80) }).strict(),
     invoke: async (client, input) => {
       const { metric } = input as { metric: string };
       return (await client.call({ capability: 'marketing.observation.read', method: 'GET', path: `/v1/marketing/observations?metric=${encodeURIComponent(metric)}` })).body;
