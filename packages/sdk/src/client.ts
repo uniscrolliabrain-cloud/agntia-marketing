@@ -50,7 +50,8 @@ export class MarketingClient {
       throw new Error('path_not_allowlisted');
     if (query !== undefined) {
       const params = new URLSearchParams(query);
-      const entries = [...params.entries()];
+      const entries: [string, string][] = [];
+      params.forEach((value, key) => entries.push([key, value]));
       if (opts.method !== 'GET' || opts.capability !== 'marketing.observation.read' ||
           path !== '/v1/marketing/observations' || entries.length !== 1 ||
           entries[0]?.[0] !== 'metric' || !entries[0][1].trim() || entries[0][1].length > 80)
