@@ -49,6 +49,41 @@ assert.equal(pkg.manifest.packageName,'@agntia/marketing-sdk');
 assert.deepEqual(pkg.manifest.capabilities.map(c=>c.id),Object.keys(pkg.executors));
 const result=await pkg.executors.marketing_segment_audience({snapshotRef:'snap',criteriaRef:'rule',revision:'rev'},{tenantId:'tenant',actorId:'actor',idempotencyKey:'claim',signal:new AbortController().signal});
 assert.equal(result.output.metrics.eligibleCount,0);
+const fixtures = {
+  '/v1/marketing/campaigns/cmp_1': {tenantId:'tenant',id:'cmp_1',version:2,state:'draft',privateField:'omit'},
+  '/v1/marketing/reports/rep_1': {tenantId:'tenant',id:'rep_1',hash:'synthetic',generatedAt:'2026-12-15T00:00:00Z',expiresAt:'2026-12-16T00:00:00Z',stale:false,metrics:[{name:'orders',kind:'descriptive',value:null,coverage:0,freshnessMinutes:null}],datasetRefs:['omit']},
+  '/v1/marketing/briefs': [{tenantId:'tenant',id:'brf_1',version:1,status:'draft',privateField:'omit'}],
+};
+const boundCalls=[];
+const host={resolveClient:async request=>{
+  assert.equal(request.tenantId,'tenant');
+  assert.equal(request.actorId,'actor');
+  boundCalls.push(request.capabilityId);
+  return new MarketingClient({baseUrl:'https://synthetic.test',token:'synthetic',fetchImpl:async(url,init)=>{
+    assert.equal(init.method,'GET');
+    assert.equal(init.redirect,'error');
+    const data=fixtures[new URL(url).pathname];
+    assert.ok(data,'unexpected SDK path');
+    return new Response(JSON.stringify(data));
+  }});
+}};
+const governed=createMarketingCapabilityPackage({resolveAuthorizedSnapshot:async()=>snapshot},host);
+const context={tenantId:'tenant',actorId:'actor',idempotencyKey:'claim',signal:new AbortController().signal};
+assert.deepEqual((await governed.executors.marketing_campaign_status({campaignId:'cmp_1'},context)).output,{id:'cmp_1',version:2,state:'draft'});
+assert.deepEqual((await governed.executors.marketing_brief_read({briefId:'brf_1'},context)).output,{id:'brf_1',version:1,status:'draft'});
+const report=await governed.executors.marketing_report_read({reportId:'rep_1'},context);
+assert.equal(report.output.metrics[0].value,null);
+assert.equal(report.output.stale,false);
+assert.ok(!JSON.stringify(report).includes('datasetRefs'));
+assert.deepEqual(boundCalls,['marketing_campaign_status','marketing_brief_read','marketing_report_read']);
+await assert.rejects(governed.executors.marketing_campaign_status({campaignId:'cmp_1',tenantId:'foreign'},context));
+await assert.rejects(pkg.executors.marketing_brief_read({briefId:'brf_1'},context),/MARKETING_DELEGATED_CLIENT_REQUIRED/);
+const blocked={subjectRef:'private-ref',country:'ES',locale:'es',lifecycleStage:'lead',interestTopic:'software',engagedDays:0,isBusiness:true,consent:{marketing:true},suppressed:true};
+const excluded=await createMarketingCapabilityPackage({resolveAuthorizedSnapshot:async()=>({...snapshot,contacts:[blocked]})}).executors.marketing_segment_audience({snapshotRef:'snap',criteriaRef:'rule',revision:'rev'},context);
+assert.equal(excluded.output.metrics.excludedCount,1);
+assert.equal(excluded.output.metrics.eligibleCount,0);
+assert.ok(!JSON.stringify(excluded).includes('private-ref'));
+
 assert.throws(() => parseAuthorizedSnapshot({...snapshot,tenantId:'foreign'}));
 const previewTool = TOOLS.find(t => t.name === 'marketing_audience_preview');
 assert.ok(previewTool);

@@ -4,7 +4,7 @@ const ctx={tenantId:'a',actorId:'same',idempotencyKey:'claim',signal:new AbortCo
 const reader={resolveAuthorizedSnapshot:async()=>{throw Error('unexpected snapshot');}};
 describe('governed C8 reads',()=>{
  it('binds exact resource, strips unrelated response fields and preserves parity',async()=>{
-  const fetchImpl=vi.fn(async()=>new Response(JSON.stringify({id:'cmp_1',version:2,state:'draft',privateField:'secret'})));
+  const fetchImpl=vi.fn(async()=>new Response(JSON.stringify({tenantId:'a',id:'cmp_1',version:2,state:'draft',privateField:'secret'})));
   const resolveClient=vi.fn(async()=>new MarketingClient({baseUrl:'https://synthetic.test',token:'synthetic',fetchImpl}));
   const pkg=createMarketingCapabilityPackage(reader,{resolveClient});
   expect(pkg.manifest.capabilities.map(c=>c.id)).toEqual(Object.keys(pkg.executors));
@@ -15,7 +15,23 @@ describe('governed C8 reads',()=>{
  });
  it('denies missing host and foreign result',async()=>{
   await expect(createMarketingCapabilityPackage(reader).executors.marketing_campaign_status({campaignId:'cmp_1'},ctx)).rejects.toThrow('MARKETING_DELEGATED_CLIENT_REQUIRED');
-  const resolveClient=vi.fn(async()=>new MarketingClient({baseUrl:'https://synthetic.test',token:'synthetic',fetchImpl:async()=>new Response(JSON.stringify({id:'foreign',version:2,state:'draft'}))}));
+  const resolveClient=vi.fn(async()=>new MarketingClient({baseUrl:'https://synthetic.test',token:'synthetic',fetchImpl:async()=>new Response(JSON.stringify({tenantId:'a',id:'foreign',version:2,state:'draft'}))}));
   await expect(createMarketingCapabilityPackage(reader,{resolveClient}).executors.marketing_campaign_status({campaignId:'cmp_1'},ctx)).rejects.toThrow('MARKETING_RESOURCE_BINDING_MISMATCH');
+ });
+
+ it('rejects same resource ID in another tenant and absent tenant evidence',async()=>{
+  for(const tenantId of ['foreign',undefined]){
+   const resolveClient=vi.fn(async()=>new MarketingClient({baseUrl:'https://synthetic.test',token:'synthetic',fetchImpl:async()=>new Response(JSON.stringify({tenantId,id:'cmp_1',version:2,state:'draft'}))}));
+   await expect(createMarketingCapabilityPackage(reader,{resolveClient}).executors.marketing_campaign_status({campaignId:'cmp_1'},ctx)).rejects.toThrow();
+  }
+ });
+ it('never dispatches when host denies or cancels resolution',async()=>{
+  const fetchImpl=vi.fn(async()=>new Response('{}'));
+  const denied=vi.fn(async()=>{throw Error('HOST_DENIED');});
+  await expect(createMarketingCapabilityPackage(reader,{resolveClient:denied}).executors.marketing_campaign_status({campaignId:'cmp_1'},ctx)).rejects.toThrow('HOST_DENIED');
+  const controller=new AbortController();
+  const resolveClient=vi.fn(async()=>{controller.abort();return new MarketingClient({baseUrl:'https://synthetic.test',token:'synthetic',fetchImpl});});
+  await expect(createMarketingCapabilityPackage(reader,{resolveClient}).executors.marketing_campaign_status({campaignId:'cmp_1'},{...ctx,signal:controller.signal})).rejects.toThrow();
+  expect(fetchImpl).not.toHaveBeenCalled();
  });
 });
