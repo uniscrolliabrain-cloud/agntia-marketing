@@ -27,6 +27,12 @@ export interface CallResult<T = unknown> {
 }
 
 const ALLOWED_PATH = /^\/v1\/marketing\/[a-z0-9\-/:]+$/i;
+// Opaque campaign/report IDs emitted by the service may contain underscores.
+// Admit that spelling only on these two exact resource routes and read scopes.
+const OPAQUE_READ_PATHS = {
+  'marketing.campaign.preview': /^\/v1\/marketing\/campaigns\/[A-Za-z0-9_-]{1,128}$/,
+  'marketing.report.read': /^\/v1\/marketing\/reports\/[A-Za-z0-9_-]{1,128}$/,
+} as const;
 
 export class MarketingClient {
   constructor(private readonly options: ClientOptions) {
@@ -37,7 +43,10 @@ export class MarketingClient {
   async call<T = unknown>(opts: CallOptions): Promise<CallResult<T>> {
     opts.signal?.throwIfAborted();
     const [path,query,...extra] = opts.path.split('?');
-    if (!path || !ALLOWED_PATH.test(path) || extra.length || path.split('/').some(part=>part==='.'||part==='..'))
+    const exactReadPath = opts.method === 'GET' && query === undefined &&
+      (opts.capability === 'marketing.campaign.preview' || opts.capability === 'marketing.report.read') &&
+      !!path && OPAQUE_READ_PATHS[opts.capability].test(path);
+    if (!path || (!ALLOWED_PATH.test(path) && !exactReadPath) || extra.length || path.split('/').some(part=>part==='.'||part==='..'))
       throw new Error('path_not_allowlisted');
     if (query !== undefined) {
       const params = new URLSearchParams(query);
