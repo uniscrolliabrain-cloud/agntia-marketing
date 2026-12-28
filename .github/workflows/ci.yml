@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, 'feat/**', 'docs/**']
+    branches: [main, 'feat/**', 'docs/**', 'campaign/dogfooding-02/ag08']
   pull_request:
 
 jobs:

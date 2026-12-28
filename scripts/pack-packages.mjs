@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Empaqueta `@agntia/contracts` y `@agntia/sdk` como tarballs instalables en el
+ * Empaqueta `@agntia/marketing-contracts` y `@agntia/marketing-sdk` como tarballs instalables en el
  * repo padre (MKT-C35).
  *
  * Por qué existe este script y no se toca el `package.json` de cada paquete:
@@ -10,7 +10,7 @@
  * hace aparte, en un directorio de staging, y de ahí sale el tarball. El
  * workspace queda intacto.
  *
- * Salida: `dist/npm/agntia-contracts-<v>.tgz` y `dist/npm/agntia-sdk-<v>.tgz`
+ * Salida: `dist/npm/agntia-marketing-contracts-<v>.tgz` y `dist/npm/agntia-marketing-sdk-<v>.tgz`
  * (ignorados por git: `dist/`).
  */
 import { execFileSync } from 'node:child_process';
